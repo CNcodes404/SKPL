@@ -6,11 +6,13 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { SeasonSelector } from '@/components/shared/SeasonSelector'
 import { TournamentSelector } from '@/components/shared/TournamentSelector'
+import { ExhibitionsToggle, ExhibitionsScopeNote } from '@/components/shared/ExhibitionsToggle'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { useSeasonFilter } from '@/hooks/useSeasonFilter'
 import { useAsync } from '@/hooks/useAsync'
+import { useUrlFlag } from '@/hooks/useUrlState'
 import { getPlayerStatsForScope } from '@/services/stats'
 import { PLAYER_STAT_LABELS, isPlayerStatType, playerStatValue, playerStatDisplay } from '@/utils/statTypes'
 
@@ -21,13 +23,14 @@ export default function StatsPlayerFull() {
     syncUrl: true,
   })
   const [search, setSearch] = useState('')
+  const [includeExhibitions, setIncludeExhibitions] = useUrlFlag('exhibitions')
 
   const { data: stats, loading, error } = useAsync(
     async () => {
       if (!selected) return []
-      return getPlayerStatsForScope(selected, false, tournamentScope)
+      return getPlayerStatsForScope(selected, includeExhibitions, tournamentScope)
     },
-    [selected, tournamentScope],
+    [selected, tournamentScope, includeExhibitions],
     { cache: 'stats:players-full' },
   )
 
@@ -48,6 +51,7 @@ export default function StatsPlayerFull() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
+        <ExhibitionsToggle value={includeExhibitions} onChange={setIncludeExhibitions} />
         <TournamentSelector tournaments={tournaments} value={tournament} onChange={setTournament} />
         <SeasonSelector seasons={seasons} value={selected} onChange={setSelected} tournaments={tournaments} />
         <div className="relative w-full max-w-xs">
@@ -55,6 +59,8 @@ export default function StatsPlayerFull() {
           <Input placeholder="Search players…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
         </div>
       </div>
+
+      <ExhibitionsScopeNote includeExhibitions={includeExhibitions} season={selected} />
 
       {loading ? (
         <LoadingState rows={8} />

@@ -9,6 +9,7 @@ import type {
   Team,
   TeamSeasonStats,
 } from '@/types'
+import { countMatchAwards } from './careerRecords'
 
 export function calculateKD(kills: number, deaths: number): number {
   const effectiveDeaths = deaths === 0 ? 1 : deaths
@@ -97,8 +98,11 @@ export function calculatePlayerStats(
   stats: MatchPlayerStat[],
   completedMatchIds: Set<string>,
   matches: Pick<Match, 'id' | 'team_a_id' | 'team_b_id' | 'team_a_score' | 'team_b_score'>[] = [],
+  /** Every stat line of these matches, both teams, to decide match awards from (when `stats` is one team's only). */
+  awardStats: MatchPlayerStat[] = stats,
 ): PlayerSeasonStats[] {
   const winnerByMatch = new Map(matches.map((m) => [m.id, determineMatchWinnerId(m)]))
+  const awards = countMatchAwards(awardStats, completedMatchIds)
   return roster.map(({ player, team, is_captain }) => {
     const rows = stats.filter((s) => s.player_id === player.id && completedMatchIds.has(s.match_id))
     const wins = rows.filter((r) => winnerByMatch.get(r.match_id) === r.team_id).length
@@ -122,6 +126,9 @@ export function calculatePlayerStats(
       mostKillsInMatch,
       mostFlagsInMatch,
       highestKDInMatch,
+      topFraggerAwards: awards.get(player.id)?.topFragger ?? 0,
+      flagLeaderAwards: awards.get(player.id)?.flagLeader ?? 0,
+      bestKDAwards: awards.get(player.id)?.bestKD ?? 0,
     }
   })
 }

@@ -2,6 +2,8 @@ import { supabase } from '@/lib/supabase'
 import type { Player, PlayerDetailStats, PlayerRole, Team } from '@/types'
 import { ALL_SEASONS } from '@/components/shared/SeasonSelector'
 import { calculatePlayerDetailStats } from '@/utils/calculations'
+import { calculateCareerRecords, type CareerMatch, type CareerRecord, type StatLine } from '@/utils/careerRecords'
+import { fetchAllRows } from '@/lib/fetchAll'
 
 export async function listPlayers(includeInactive = false): Promise<Player[]> {
   let query = supabase.from('players').select('*').order('name', { ascending: true })
@@ -53,20 +55,19 @@ export async function getPlayersCareerStats(
 ): Promise<Record<string, CareerTotals>> {
   if (playerIds.length === 0) return {}
 
-  let query = supabase
-    .from('match_player_stats')
-    .select('player_id, kills, deaths, flags, matches!inner(status, match_type)')
-    .in('player_id', playerIds)
-    .eq('matches.status', 'COMPLETED')
-  if (!includeExhibitions) query = query.neq('matches.match_type', 'EXHIBITION')
-
-  const { data, error } = await query
-  if (error) throw error
+  const data = await fetchAllRows<any>(() => {
+    const query = supabase
+      .from('match_player_stats')
+      .select('player_id, kills, deaths, flags, matches!inner(status, match_type)')
+      .in('player_id', playerIds)
+      .eq('matches.status', 'COMPLETED')
+    return includeExhibitions ? query : query.neq('matches.match_type', 'EXHIBITION')
+  })
 
   const totals: Record<string, CareerTotals> = {}
   for (const id of playerIds) totals[id] = { kills: 0, deaths: 0, flags: 0, matchesPlayed: 0 }
 
-  for (const row of (data ?? []) as any[]) {
+  for (const row of data) {
     const t = totals[row.player_id]
     if (!t) continue
     t.kills += row.kills
@@ -163,6 +164,41 @@ export async function getPlayerHonors(includeExhibitions = false): Promise<Recor
   }
 
   return honors
+}
+
+/**
+ * Career records (match/season awards, matches, wins, captaincy) for every
+ * player, across all seasons and tournaments of team play. Solo League lives
+ * in its own tables and isn't part of this.
+ */
+export async function getCareerRecords(includeExhibitions = false): Promise<Map<string, CareerRecord>> {
+  const [seasonsResult, captainsResult, matches, stats] = await Promise.all([
+    supabase.from('seasons').select('id, status, champion_team_id'),
+    supabase.from('season_rosters').select('season_id, team_id, player_id').eq('is_captain', true),
+    fetchAllRows<CareerMatch>(() => {
+      const query = supabase
+        .from('matches')
+        .select('id, season_id, match_type, team_a_id, team_b_id, team_a_score, team_b_score')
+        .eq('status', 'COMPLETED')
+      return includeExhibitions ? query : query.neq('match_type', 'EXHIBITION')
+    }),
+    fetchAllRows<StatLine>(() =>
+      supabase.from('match_player_stats').select('match_id, player_id, team_id, kills, deaths, flags'),
+    ),
+  ])
+  if (seasonsResult.error) throw seasonsResult.error
+  if (captainsResult.error) throw captainsResult.error
+  const seasons = seasonsResult.data ?? []
+
+  return calculateCareerRecords({
+    matches,
+    stats,
+    completedSeasonIds: new Set(seasons.filter((s) => s.status === 'COMPLETED').map((s) => s.id)),
+    captains: captainsResult.data ?? [],
+    championTeamBySeason: new Map(
+      seasons.filter((s) => s.champion_team_id).map((s) => [s.id, s.champion_team_id as string]),
+    ),
+  })
 }
 
 export interface PlayerWithCurrentTeam {

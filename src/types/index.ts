@@ -3,6 +3,7 @@ import type {
   AuctionPlayerStatus,
   AuctionStatus,
   Database,
+  GameMode,
   MatchStatus,
   MatchType,
   PlayerDrawModeType,
@@ -55,6 +56,15 @@ export type {
   PlayerSkillTier,
   SeasonStatus,
   TournamentFormat,
+  GameMode,
+}
+
+export const GAME_MODES: GameMode[] = ['CTF', 'SOLO', 'KILLS']
+
+export const GAME_MODE_LABELS: Record<GameMode, string> = {
+  CTF: 'CTF',
+  SOLO: 'Solo',
+  KILLS: 'Kills',
 }
 
 export const AUCTION_MODE_LABELS: Record<AuctionModeType, string> = {
@@ -148,6 +158,12 @@ export interface PlayerSeasonStats {
   mostKillsInMatch: number
   mostFlagsInMatch: number
   highestKDInMatch: number
+  /** Matches where the player had the most kills of anyone (ties all count). */
+  topFraggerAwards: number
+  /** Matches where the player had the most flags of anyone. */
+  flagLeaderAwards: number
+  /** Matches where the player had the best K/D of anyone. */
+  bestKDAwards: number
 }
 
 export interface PlayerDetailStats {

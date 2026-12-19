@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
-import type { Match, MatchPlayerStat, MatchStatus, MatchType, MatchWithTeams, Player } from '@/types'
+import { fetchAllRows } from '@/lib/fetchAll'
+import type { GameMode, Match, MatchPlayerStat, MatchStatus, MatchType, MatchWithTeams, Player } from '@/types'
 
 export interface MatchFilters {
   seasonId?: string
@@ -78,13 +79,11 @@ export async function listStatsForSeason(seasonId: string): Promise<MatchPlayerS
 }
 
 export async function listAllStats(includeExhibitions = false): Promise<MatchPlayerStat[]> {
-  let query = supabase.from('match_player_stats').select('*, matches!inner(match_type)')
-  if (!includeExhibitions) query = query.neq('matches.match_type', 'EXHIBITION')
-  const { data, error } = await query
-  if (error) throw error
-  return ((data ?? []) as unknown as (MatchPlayerStat & { matches: { match_type: MatchType } })[]).map(
-    ({ matches: _matches, ...stat }) => stat,
-  )
+  const data = await fetchAllRows<MatchPlayerStat & { matches: { match_type: MatchType } }>(() => {
+    const query = supabase.from('match_player_stats').select('*, matches!inner(match_type)')
+    return includeExhibitions ? query : query.neq('matches.match_type', 'EXHIBITION')
+  })
+  return data.map(({ matches: _matches, ...stat }) => stat)
 }
 
 export interface CreateMatchInput {
@@ -123,6 +122,7 @@ export interface CreateExhibitionMatchInput {
   scheduled_at: string | null
   team_a_player_ids: string[]
   team_b_player_ids: string[]
+  game_mode: GameMode
 }
 
 export async function createExhibitionMatch(input: CreateExhibitionMatchInput): Promise<string> {
@@ -132,6 +132,7 @@ export async function createExhibitionMatch(input: CreateExhibitionMatchInput): 
     p_scheduled_at: input.scheduled_at,
     p_team_a_players: input.team_a_player_ids,
     p_team_b_players: input.team_b_player_ids,
+    p_game_mode: input.game_mode,
   })
   if (error) throw error
   return data

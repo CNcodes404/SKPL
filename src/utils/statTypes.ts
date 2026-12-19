@@ -11,6 +11,9 @@ export type PlayerStatType =
   | 'most_kills_match'
   | 'most_flags_match'
   | 'highest_kd_match'
+  | 'top_fragger_awards'
+  | 'flag_leader_awards'
+  | 'best_kd_awards'
 export type TeamStatType =
   | 'wins'
   | 'losses'
@@ -34,6 +37,9 @@ export const PLAYER_STAT_LABELS: Record<PlayerStatType, string> = {
   most_kills_match: 'Most Kills in a Match',
   most_flags_match: 'Most Flags in a Match',
   highest_kd_match: 'Highest KD in a Match',
+  top_fragger_awards: 'Most Top Fragger Awards',
+  flag_leader_awards: 'Most Flag Leader Awards',
+  best_kd_awards: 'Most Best K/D Awards',
 }
 
 export const TEAM_STAT_LABELS: Record<TeamStatType, string> = {
@@ -60,6 +66,9 @@ export const PLAYER_STAT_TYPES: PlayerStatType[] = [
   'most_kills_match',
   'most_flags_match',
   'highest_kd_match',
+  'top_fragger_awards',
+  'flag_leader_awards',
+  'best_kd_awards',
 ]
 export const TEAM_STAT_TYPES: TeamStatType[] = [
   'wins',
@@ -103,6 +112,12 @@ export function playerStatValue(s: PlayerSeasonStats, type: PlayerStatType): num
       return s.mostFlagsInMatch
     case 'highest_kd_match':
       return s.highestKDInMatch
+    case 'top_fragger_awards':
+      return s.topFraggerAwards
+    case 'flag_leader_awards':
+      return s.flagLeaderAwards
+    case 'best_kd_awards':
+      return s.bestKDAwards
   }
 }
 
@@ -126,6 +141,12 @@ export function playerStatDisplay(s: PlayerSeasonStats, type: PlayerStatType): s
       return String(s.mostFlagsInMatch)
     case 'highest_kd_match':
       return s.highestKDInMatch.toFixed(2)
+    case 'top_fragger_awards':
+      return String(s.topFraggerAwards)
+    case 'flag_leader_awards':
+      return String(s.flagLeaderAwards)
+    case 'best_kd_awards':
+      return String(s.bestKDAwards)
   }
 }
 

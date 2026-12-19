@@ -5,7 +5,7 @@ import { listAllStats, listMatchesRaw, listStatsForSeason } from '@/services/mat
 import { supabase } from '@/lib/supabase'
 import { listPlayers } from '@/services/players'
 import { calculatePlayerStats, calculateTeamStats, type RosterMember } from '@/utils/calculations'
-import type { PlayerSeasonStats, Team, TeamSeasonStats } from '@/types'
+import type { GameMode, PlayerSeasonStats, Team, TeamSeasonStats } from '@/types'
 
 /** Ids of one tournament's seasons. */
 export async function getTournamentSeasonIds(tournamentId: string): Promise<string[]> {
@@ -39,23 +39,41 @@ async function getAllRosterMembers(seasonIds?: string[]): Promise<RosterMember[]
   return members
 }
 
+/** The game mode whose exhibitions a tournament takes, or null for none. */
+async function getTournamentExhibitionMode(tournamentId: string): Promise<GameMode | null> {
+  const { data, error } = await supabase.from('tournaments').select('*').eq('id', tournamentId).maybeSingle()
+  if (error) throw error
+  return data?.exhibition_game_mode ?? null
+}
+
 /**
- * Matches and stats across all seasons — of one tournament if given (which
- * leaves exhibitions out, as they belong to no tournament).
+ * Matches and stats across all seasons — of one tournament if given. With
+ * exhibitions included, a tournament takes the exhibitions of its own game
+ * mode (e.g. CTF exhibitions for SKCTF League); with no tournament, all of them.
+ * `leagueStats` leaves exhibitions out, for deciding who belongs to the scope.
  */
 async function getAllSeasonsData(includeExhibitions: boolean, tournamentId?: string) {
-  const seasonIds = tournamentId ? await getTournamentSeasonIds(tournamentId) : undefined
+  const [seasonIds, exhibitionMode] = tournamentId
+    ? await Promise.all([getTournamentSeasonIds(tournamentId), getTournamentExhibitionMode(tournamentId)])
+    : [undefined, null]
   let [matches, stats] = await Promise.all([
-    listMatchesRaw(undefined, includeExhibitions && !tournamentId),
-    listAllStats(includeExhibitions && !tournamentId),
+    listMatchesRaw(undefined, includeExhibitions),
+    listAllStats(includeExhibitions),
   ])
   if (seasonIds) {
     const inTournament = new Set(seasonIds)
-    matches = matches.filter((m) => m.season_id && inTournament.has(m.season_id))
+    matches = matches.filter((m) =>
+      m.match_type === 'EXHIBITION'
+        ? m.game_mode != null && m.game_mode === exhibitionMode
+        : m.season_id != null && inTournament.has(m.season_id),
+    )
     const matchIds = new Set(matches.map((m) => m.id))
     stats = stats.filter((s) => matchIds.has(s.match_id))
   }
-  return { seasonIds, matches, stats }
+  const exhibitionIds = new Set(matches.filter((m) => m.match_type === 'EXHIBITION').map((m) => m.id))
+  const leagueMatches = matches.filter((m) => !exhibitionIds.has(m.id))
+  const leagueStats = stats.filter((s) => !exhibitionIds.has(s.match_id))
+  return { seasonIds, matches, stats, leagueMatches, leagueStats }
 }
 
 /** Players who played in these stats but aren't members yet, under the team they last played for. */
@@ -89,8 +107,9 @@ export async function getPlayerStatsForScope(
     matches = data.matches
     stats = data.stats
     members = await getAllRosterMembers(data.seasonIds)
-    // Players who only ever played from a round lineup or as a substitute.
-    if (data.seasonIds) await addUnlistedPlayers(members, stats, await listTeams(true))
+    // Players who only ever played from a round lineup or as a substitute
+    // (not those who only played the tournament's exhibitions).
+    if (data.seasonIds) await addUnlistedPlayers(members, data.leagueStats, await listTeams(true))
   } else {
     const [roster, teams, seasonMatches, seasonStats] = await Promise.all([
       getSeasonRoster(seasonId),
@@ -144,7 +163,7 @@ export async function getTeamSeasonSquad(seasonId: string, teamId: string): Prom
   const onSquad = new Set(members.map((m) => m.player.id))
   const subIds = [...new Set(teamStats.filter((s) => !onSquad.has(s.player_id)).map((s) => s.player_id))]
   const completedMatchIds = new Set(seasonMatches.filter((m) => m.status === 'COMPLETED').map((m) => m.id))
-  const squad = calculatePlayerStats(members, teamStats, completedMatchIds, seasonMatches)
+  const squad = calculatePlayerStats(members, teamStats, completedMatchIds, seasonMatches, seasonStats)
   if (subIds.length === 0) return squad
 
   const players = await listPlayers(true)
@@ -152,7 +171,7 @@ export async function getTeamSeasonSquad(seasonId: string, teamId: string): Prom
     .map((id) => players.find((p) => p.id === id))
     .filter((p): p is NonNullable<typeof p> => Boolean(p))
     .map((player) => ({ player, team, is_captain: false }))
-  const subs = calculatePlayerStats(subMembers, teamStats, completedMatchIds, seasonMatches)
+  const subs = calculatePlayerStats(subMembers, teamStats, completedMatchIds, seasonMatches, seasonStats)
     .filter((s) => s.matchesPlayed > 0)
     .map((s) => ({ ...s, is_sub: true }))
   return [...squad, ...subs]
@@ -165,8 +184,8 @@ export async function getTeamStatsForScope(
 ): Promise<TeamSeasonStats[]> {
   if (seasonId === ALL_SEASONS) {
     const [allTeams, data] = await Promise.all([listTeams(true), getAllSeasonsData(includeExhibitions, tournamentId)])
-    // Scoped to a tournament: only teams that played in it.
-    const played = new Set(data.matches.flatMap((m) => [m.team_a_id, m.team_b_id]))
+    // Scoped to a tournament: only teams that played in it (exhibitions alone don't count).
+    const played = new Set(data.leagueMatches.flatMap((m) => [m.team_a_id, m.team_b_id]))
     const teams = tournamentId ? allTeams.filter((t) => played.has(t.id)) : allTeams
     return calculateTeamStats(teams, data.matches, data.stats, { includeAllMatchTypes: true })
   }

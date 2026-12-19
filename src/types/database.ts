@@ -22,6 +22,9 @@ export type AuctionStatus = 'DRAFT' | 'RUNNING' | 'PAUSED' | 'COMPLETED'
 export type AuctionModeType = 'AI' | 'MANUAL'
 export type PlayerDrawModeType = 'AUTO' | 'MANUAL'
 export type TournamentFormat = 'LEAGUE' | 'ROUNDS'
+
+/** The mode an exhibition match was played in. */
+export type GameMode = 'CTF' | 'SOLO' | 'KILLS'
 export type SoloRoundStatus = 'SCHEDULED' | 'COMPLETED'
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
@@ -197,6 +200,7 @@ export interface Database {
           mvp_player_id: string | null
           stage_label: string | null
           round_id: string | null
+          game_mode: GameMode | null
           created_at: string
           updated_at: string
         }
@@ -213,6 +217,7 @@ export interface Database {
           mvp_player_id?: string | null
           stage_label?: string | null
           round_id?: string | null
+          game_mode?: GameMode | null
           created_at?: string
           updated_at?: string
         }
@@ -683,6 +688,7 @@ export interface Database {
           format: TournamentFormat
           description: string | null
           sort_order: number
+          exhibition_game_mode: GameMode | null
           created_at: string
         }
         Insert: {
@@ -693,6 +699,7 @@ export interface Database {
           format: TournamentFormat
           description?: string | null
           sort_order?: number
+          exhibition_game_mode?: GameMode | null
           created_at?: string
         }
         Update: Partial<Database['public']['Tables']['tournaments']['Insert']>
@@ -1024,6 +1031,7 @@ export interface Database {
           p_scheduled_at: string | null
           p_team_a_players: string[]
           p_team_b_players: string[]
+          p_game_mode?: GameMode
         }
         Returns: string
       }

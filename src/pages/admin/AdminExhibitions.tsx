@@ -21,7 +21,7 @@ import { listTeams } from '@/services/teams'
 import { listPlayers } from '@/services/players'
 import { listExhibitionMatches, createExhibitionMatch, deleteMatch } from '@/services/matches'
 import { formatDateTime } from '@/lib/utils'
-import type { Match } from '@/types'
+import { GAME_MODES, GAME_MODE_LABELS, type GameMode, type Match } from '@/types'
 
 export default function AdminExhibitions() {
   const { data: matches, loading, error, reload } = useAsync(() => listExhibitionMatches(), [])
@@ -53,7 +53,8 @@ export default function AdminExhibitions() {
           <h1 className="font-display text-3xl font-bold text-primary-900">Exhibition Matches</h1>
           <p className="text-sm text-muted-foreground">
             One-off matches outside any tournament season. Their stats only count toward player/team totals when the
-            "Include Exhibitions" filter is turned on.
+            "Include Exhibitions" filter is turned on, and only in All Seasons views: a tournament takes the
+            exhibitions of its own game mode (CTF for SKCTF and Bluelock).
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
@@ -73,6 +74,7 @@ export default function AdminExhibitions() {
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead>Teams</TableHead>
+              <TableHead>Mode</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Score</TableHead>
               <TableHead className="text-right">Actions</TableHead>
@@ -84,6 +86,9 @@ export default function AdminExhibitions() {
                 <TableCell className="whitespace-nowrap text-sm">{formatDateTime(m.scheduled_at)}</TableCell>
                 <TableCell className="font-semibold">
                   {m.team_a.short_name} vs {m.team_b.short_name}
+                </TableCell>
+                <TableCell>
+                  {m.game_mode ? <Badge variant="outline">{GAME_MODE_LABELS[m.game_mode]}</Badge> : '—'}
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={m.status} />
@@ -137,6 +142,7 @@ function CreateExhibitionMatchDialog({
   const [teamAId, setTeamAId] = useState('')
   const [teamBId, setTeamBId] = useState('')
   const [scheduledAt, setScheduledAt] = useState('')
+  const [gameMode, setGameMode] = useState<GameMode>('CTF')
   const [assignments, setAssignments] = useState<Record<string, 'A' | 'B'>>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -154,6 +160,7 @@ function CreateExhibitionMatchDialog({
     setTeamAId('')
     setTeamBId('')
     setScheduledAt('')
+    setGameMode('CTF')
     setAssignments({})
     setError(null)
   }
@@ -180,6 +187,7 @@ function CreateExhibitionMatchDialog({
         scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
         team_a_player_ids: teamAPlayerIds,
         team_b_player_ids: teamBPlayerIds,
+        game_mode: gameMode,
       })
       onOpenChange(false)
       onCreated()
@@ -234,9 +242,25 @@ function CreateExhibitionMatchDialog({
             </FormField>
           </div>
 
-          <FormField label="Date & Time (optional)" htmlFor="ex-date">
-            <Input id="ex-date" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
-          </FormField>
+          <div className="grid grid-cols-2 gap-4">
+            <FormField label="Game Mode" htmlFor="ex-mode">
+              <Select value={gameMode} onValueChange={(v) => setGameMode(v as GameMode)}>
+                <SelectTrigger id="ex-mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {GAME_MODES.map((mode) => (
+                    <SelectItem key={mode} value={mode}>
+                      {GAME_MODE_LABELS[mode]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField label="Date & Time (optional)" htmlFor="ex-date">
+              <Input id="ex-date" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+            </FormField>
+          </div>
 
           {(['A', 'B'] as const).map((side) => {
             const team = side === 'A' ? teamA : teamB
