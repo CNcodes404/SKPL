@@ -92,12 +92,12 @@ export default function Stats() {
         boards: [
           countBoard('Most Match MVPs', (r) => r.honors?.matchMvps),
           countBoard('Most Season MVPs', (r) => r.honors?.seasonMvps),
-          countBoard('Most Top Fragger Awards', (r) => r.record?.matchAwards.topFragger),
-          countBoard('Most Flag Leader Awards', (r) => r.record?.matchAwards.flagLeader),
-          countBoard('Most Best K/D Awards', (r) => r.record?.matchAwards.bestKD),
-          countBoard('Most Season Top Fragger', (r) => r.record?.seasonAwards.topFragger),
-          countBoard('Most Season Flag Leader', (r) => r.record?.seasonAwards.flagLeader),
-          countBoard('Most Season Best K/D', (r) => r.record?.seasonAwards.bestKD),
+          countBoard('Most Times Top Killer', (r) => r.record?.matchAwards.topFragger),
+          countBoard('Most Times Top Flagger', (r) => r.record?.matchAwards.flagLeader),
+          countBoard('Most Times Best K/D', (r) => r.record?.matchAwards.bestKD),
+          countBoard('Most Times Season Top Killer', (r) => r.record?.seasonAwards.topFragger),
+          countBoard('Most Times Season Top Flagger', (r) => r.record?.seasonAwards.flagLeader),
+          countBoard('Most Times Season Best K/D', (r) => r.record?.seasonAwards.bestKD),
         ],
       },
       {

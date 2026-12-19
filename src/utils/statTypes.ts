@@ -37,9 +37,9 @@ export const PLAYER_STAT_LABELS: Record<PlayerStatType, string> = {
   most_kills_match: 'Most Kills in a Match',
   most_flags_match: 'Most Flags in a Match',
   highest_kd_match: 'Highest KD in a Match',
-  top_fragger_awards: 'Most Top Fragger Awards',
-  flag_leader_awards: 'Most Flag Leader Awards',
-  best_kd_awards: 'Most Best K/D Awards',
+  top_fragger_awards: 'Most Times Top Killer',
+  flag_leader_awards: 'Most Times Top Flagger',
+  best_kd_awards: 'Most Times Best K/D',
 }
 
 export const TEAM_STAT_LABELS: Record<TeamStatType, string> = {
