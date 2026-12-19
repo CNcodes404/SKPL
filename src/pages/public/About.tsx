@@ -14,7 +14,7 @@ import { listTeams } from '@/services/teams'
 import { getPlayer } from '@/services/players'
 import { getPlayerStatsForScope } from '@/services/stats'
 import { ALL_TOURNAMENTS, listTournaments } from '@/services/tournaments'
-import { formatKD } from '@/utils/calculations'
+import { calculateKD, formatKD } from '@/utils/calculations'
 
 const AVATAR_CLASS = 'h-14 w-14 shrink-0 rounded-md text-lg'
 
@@ -31,6 +31,9 @@ export default function About() {
           const mvpStats = mvp ? playerStats.find((p) => p.player.id === mvp.id) ?? null : null
           const topKiller = [...playerStats].sort((a, b) => b.kills - a.kills)[0]
           const topFlagger = [...playerStats].sort((a, b) => b.flags - a.flags)[0]
+          const topKD = playerStats
+            .filter((p) => p.matchesPlayed > 0)
+            .sort((a, b) => calculateKD(b.kills, b.deaths) - calculateKD(a.kills, a.deaths))[0]
 
           return {
             season,
@@ -39,6 +42,7 @@ export default function About() {
             mvpStats,
             topKiller: topKiller && topKiller.kills > 0 ? topKiller : null,
             topFlagger: topFlagger && topFlagger.flags > 0 ? topFlagger : null,
+            topKD: topKD && topKD.kills > 0 ? topKD : null,
           }
         }),
       )
@@ -81,7 +85,7 @@ export default function About() {
           <EmptyState title="No seasons yet." icon={Info} />
         ) : (
           <div className="flex flex-col gap-6">
-            {visible.map(({ season, champion, mvp, mvpStats, topKiller, topFlagger }) => (
+            {visible.map(({ season, champion, mvp, mvpStats, topKiller, topFlagger, topKD }) => (
               <Card key={season.id}>
                 <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
                   <CardTitle>{season.name}</CardTitle>
@@ -96,7 +100,7 @@ export default function About() {
                     <h3 className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-primary-800">
                       Winners &amp; Player Facts
                     </h3>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                       <FactCard
                         label="Champion"
                         href={champion ? `/teams/${champion.id}` : undefined}
@@ -148,6 +152,20 @@ export default function About() {
                         }
                         teamName={topFlagger?.team?.name}
                         stat={topFlagger ? `${topFlagger.flags} flags` : undefined}
+                      />
+                      <FactCard
+                        label="Top K/D"
+                        href={topKD ? `/players/${topKD.player.id}` : undefined}
+                        name={topKD?.player.name}
+                        image={
+                          <PlayerAvatar
+                            name={topKD?.player.name ?? '?'}
+                            imageUrl={topKD?.player.image_url}
+                            className={AVATAR_CLASS}
+                          />
+                        }
+                        teamName={topKD?.team?.name}
+                        stat={topKD ? `${formatKD(topKD.kills, topKD.deaths)} KD` : undefined}
                       />
                     </div>
                   </div>

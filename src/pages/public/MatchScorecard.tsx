@@ -13,6 +13,7 @@ import { getPublicLiveView, subscribeLiveStats, type LiveStatWithPlayer } from '
 import { listMatchSubstitutes } from '@/services/substitutes'
 import { formatDateTime, cn } from '@/lib/utils'
 import { formatKD } from '@/utils/calculations'
+import { findLeaders, type Leaders } from '@/utils/careerRecords'
 import { MATCH_TYPE_LABELS } from '@/types'
 
 export default function MatchScorecard() {
@@ -47,6 +48,7 @@ export default function MatchScorecard() {
   const showScores = isCompleted || isLive
 
   const teamATotals = sumStats(teamAStats)
+  const leaders = isCompleted ? findLeaders([...teamAStats, ...teamBStats]) : null
   const teamBTotals = sumStats(teamBStats)
 
   return (
@@ -94,6 +96,13 @@ export default function MatchScorecard() {
             <p className="mt-2 text-center text-xs font-bold uppercase tracking-wide text-accent-300">
               Match MVP: {match.mvp_player.name}
             </p>
+          ) : null}
+          {leaders && (leaders.topKiller || leaders.topFlagger || leaders.bestKD) ? (
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-bold uppercase tracking-wide text-accent-300">
+              <LeaderLine label="Top Killer" leaders={leaders.topKiller} format={(v) => `${v} kills`} />
+              <LeaderLine label="Top Flagger" leaders={leaders.topFlagger} format={(v) => `${v} flags`} />
+              <LeaderLine label="Best K/D" leaders={leaders.bestKD} format={(v) => `${v.toFixed(2)} KD`} />
+            </div>
           ) : null}
           {isLive ? (
             <p className="mt-4 text-center text-xs font-semibold text-primary-100">
@@ -147,6 +156,23 @@ export default function MatchScorecard() {
         <PlayerStatsCard teamLabel={match.team_b.name} rows={teamBStats} subIds={data.subIds} />
       </div>
     </div>
+  )
+}
+
+function LeaderLine({
+  label,
+  leaders,
+  format,
+}: {
+  label: string
+  leaders: Leaders<MatchPlayerStatWithPlayer> | null
+  format: (value: number) => string
+}) {
+  if (!leaders) return null
+  return (
+    <span>
+      {label}: {leaders.rows.map((r) => r.player.name).join(' & ')} ({format(leaders.value)})
+    </span>
   )
 }
 

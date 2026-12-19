@@ -19,15 +19,27 @@ interface Totals {
 
 const emptyAwards = (): AwardCounts => ({ topFragger: 0, flagLeader: 0, bestKD: 0 })
 
-/**
- * Credits every player tied for the best value. Nobody gets credit when the best is 0
- * (e.g. a match where no one captured a flag).
- */
-function creditLeaders(rows: Totals[], value: (r: Totals) => number, credit: (playerId: string) => void) {
-  if (rows.length === 0) return
+export interface Leaders<T> {
+  /** Everyone tied for the best value. */
+  rows: T[]
+  value: number
+}
+
+/** The rows tied for the best value, or null when the best is 0 (e.g. no one captured a flag). */
+function leadersBy<T>(rows: T[], value: (r: T) => number): Leaders<T> | null {
+  if (rows.length === 0) return null
   const best = Math.max(...rows.map(value))
-  if (best <= 0) return
-  for (const r of rows) if (value(r) === best) credit(r.player_id)
+  if (best <= 0) return null
+  return { rows: rows.filter((r) => value(r) === best), value: best }
+}
+
+/** A match's (or season's) top killer, top flagger and best K/D; 0 deaths makes K/D equal kills. */
+export function findLeaders<T extends { kills: number; deaths: number; flags: number }>(rows: T[]) {
+  return {
+    topKiller: leadersBy(rows, (r) => r.kills),
+    topFlagger: leadersBy(rows, (r) => r.flags),
+    bestKD: leadersBy(rows, (r) => calculateKD(r.kills, r.deaths)),
+  }
 }
 
 function awardLeaders(groups: Iterable<Totals[]>): Map<string, AwardCounts> {
@@ -38,9 +50,10 @@ function awardLeaders(groups: Iterable<Totals[]>): Map<string, AwardCounts> {
     return a
   }
   for (const rows of groups) {
-    creditLeaders(rows, (r) => r.kills, (id) => of(id).topFragger++)
-    creditLeaders(rows, (r) => r.flags, (id) => of(id).flagLeader++)
-    creditLeaders(rows, (r) => calculateKD(r.kills, r.deaths), (id) => of(id).bestKD++)
+    const { topKiller, topFlagger, bestKD } = findLeaders(rows)
+    for (const r of topKiller?.rows ?? []) of(r.player_id).topFragger++
+    for (const r of topFlagger?.rows ?? []) of(r.player_id).flagLeader++
+    for (const r of bestKD?.rows ?? []) of(r.player_id).bestKD++
   }
   return awards
 }

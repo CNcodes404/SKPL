@@ -19,6 +19,7 @@ import {
   getPlayerTeamForSeason,
   getPlayersCareerStats,
   getPlayerHonors,
+  getCareerRecords,
 } from '@/services/players'
 import { computePlayerTier } from '@/utils/playerTier'
 import { formatKD, calculateKD, average } from '@/utils/calculations'
@@ -55,6 +56,21 @@ export default function PlayerProfile() {
   const { data: honors } = useAsync(async () => {
     const all = await getPlayerHonors(includeExhibitions)
     return all[playerId] ?? { goldTrophies: 0, silverTrophies: 0, matchMvps: 0, seasonMvps: 0 }
+  }, [playerId, includeExhibitions])
+
+  // Times this player topped a match / a season in kills, flags and K/D.
+  const { data: awards } = useAsync(async () => {
+    const record = (await getCareerRecords(includeExhibitions)).get(playerId)
+    if (!record) return []
+    const { matchAwards: m, seasonAwards: s } = record
+    return [
+      { label: 'Top Killer', icon: Skull, count: m.topFragger },
+      { label: 'Top Flagger', icon: Flag, count: m.flagLeader },
+      { label: 'Best K/D', icon: Swords, count: m.bestKD },
+      { label: 'Season Top Killer', icon: Skull, count: s.topFragger },
+      { label: 'Season Top Flagger', icon: Flag, count: s.flagLeader },
+      { label: 'Season Best K/D', icon: Swords, count: s.bestKD },
+    ].filter((a) => a.count > 0)
   }, [playerId, includeExhibitions])
 
   if (playerLoading) return <LoadingState rows={6} />
@@ -97,6 +113,15 @@ export default function PlayerProfile() {
                   <Star className="h-3.5 w-3.5" /> Season MVP ×{honors.seasonMvps}
                 </Badge>
               ) : null}
+            </div>
+          ) : null}
+          {awards && awards.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              {awards.map(({ label, icon: Icon, count }) => (
+                <Badge key={label} variant="accent" className="flex items-center gap-1">
+                  <Icon className="h-3.5 w-3.5" /> {label} ×{count}
+                </Badge>
+              ))}
             </div>
           ) : null}
           {teamInfo ? (
